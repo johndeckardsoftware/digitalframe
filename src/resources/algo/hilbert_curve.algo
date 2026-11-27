@@ -1,0 +1,21 @@
+{
+  "name": "Hilbert Space-Filling Curve",
+  "algorithm": "hilbert_curve",
+  "mode": "vector",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "order": 6,
+    "segments_per_batch": 25,
+    "batch_delay": 0.015
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "David Hilbert",
+    "Category": "Space-Filling Curve"
+  }
+}

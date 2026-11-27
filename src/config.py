@@ -12,6 +12,7 @@ class ItemType:
     IMAGE = 0
     VIDEO = 1
     MODEL = 2
+    ALGORITHM = 3
     UNDEFINED = 9
 
 class Config:

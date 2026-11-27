@@ -1,0 +1,13 @@
+{
+  "name": "Kandinsky - Composition VIII",
+  "algorithm": "kandinsky_composition",
+  "mode": "vector",
+  "ttl": 30,
+  "params": {
+    "palette": "composition_viii",
+    "num_circles": 20,
+    "num_lines": 24,
+    "num_triangles": 4,
+    "step_delay": 0.2
+  }
+}

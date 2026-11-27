@@ -1,0 +1,21 @@
+{
+  "name": "Sierpinski Chaos Game",
+  "algorithm": "sierpinski_chaos",
+  "mode": "vector",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "total_points": 80000,
+    "batch_size": 1500,
+    "batch_delay": 0.02
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Waclaw Sierpinski",
+    "Category": "IFS Fractal"
+  }
+}

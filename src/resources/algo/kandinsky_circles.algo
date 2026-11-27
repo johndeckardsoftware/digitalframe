@@ -1,0 +1,13 @@
+{
+  "name": "Kandinsky - Several Circles",
+  "algorithm": "kandinsky_composition",
+  "mode": "vector",
+  "ttl": 30,
+  "params": {
+    "palette": "random",
+    "num_circles": 28,
+    "num_lines": 8,
+    "num_triangles": 2,
+    "step_delay": 0.2
+  }
+}

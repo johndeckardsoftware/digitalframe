@@ -5,6 +5,7 @@ from config import Config, ItemType
 from dfimage import DFItemImage
 from dfvideo import DFItemVideo
 from dfmodel import DFItemModel
+from dfalgorithm import DFItemAlgorithm
 
 class DFItemList:
     def __init__(self, digitalframe, paths):
@@ -20,6 +21,7 @@ class DFItemList:
         self.type_ext = Config.get('items.types.image.ext', ['.jpg', '.jpeg', '.heic', '.heif', '.tif', '.tiff'])   # just for autocreating config file
         self.type_ext = Config.get('items.types.video.ext', ['.mp4', '.mpg', ".avi", ".mov"])   # just for autocreating config file
         self.type_ext = Config.get('items.types.model.ext', ['.glb', '.obj', '.gltf'])  # just for autocreating config file
+        self.type_ext = Config.get('items.types.algorithm.ext', ['.algo'])
         self.type_ext = Config.get('items.types', {})
         self.all_ext = self.get_all_ext()
         self.filter = Config.get('items.filter', "")
@@ -102,6 +104,12 @@ class DFItemList:
                                 break
                             elif k == 'model':
                                 self.items.append(DFItemModel(self, folder, entry))
+                                break
+                            elif k == 'algorithm':
+                                try:
+                                    self.items.append(DFItemAlgorithm.from_file(self, folder, entry))
+                                except Exception as e:
+                                    self.df.logger.error(f"Error loading algorithm {entry.path}: {e}")
                                 break
                             else:
                                 self.df.logger.info(f"{ext} ignored")

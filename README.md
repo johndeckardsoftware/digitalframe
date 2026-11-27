@@ -1,11 +1,11 @@
 
 ## **Digitalframe**
 
-Simple digital frame application developed in Python using [raylib](https://electronstudio.github.io/raylib-python-cffi/README.html#quickstart). This project is designed to run on homemade digitalframe built around a **Raspberry Pi4** and 4k monitor. The [www.thedigitalpictureframe.com](https://www.thedigitalpictureframe.com/category/build-your-own/) is a good starting point if you want to build your digitalframe. The application runs on both **Windows** and **Linux** (naturally, aside from Raspberry-specific details), which opens up the possibility of using hardware other than the Raspberry. The application can be controlled with a simple wireless keyboard, a Bluetooth remote control, home automation systems such as 'Home Assistant' or [voice assistants](voice.md) . The focus is on the photographic component, the video and 3D parts are just my attempt to delve deeper into the 3D features of the raylib library. 
+Simple digital frame application developed in Python using [raylib](https://electronstudio.github.io/raylib-python-cffi/README.html#quickstart). This project is designed to run on homemade digitalframe built around a **Raspberry Pi4** and 4k monitor. The [www.thedigitalpictureframe.com](https://www.thedigitalpictureframe.com/category/build-your-own/) is a good starting point if you want to build your digitalframe. The application runs on both **Windows** and **Linux** (naturally, aside from Raspberry-specific details), which opens up the possibility of using hardware other than the Raspberry. The application can be controlled with a simple wireless keyboard, a Bluetooth remote control, home automation systems such as 'Home Assistant' or [voice assistants](voice.md) . The focus is on the photographic component, while the video, 3D, and real-time procedural art algorithms (fractals, strange attractors, and generative paintings) are my attempt to delve deeper into the 2D/3D rendering features of the raylib library.
 
 ## **🚀 Key Features**
 
-* **Multi-format Support:** Native rendering of images (JPG, HEIC, HEIF, TIF), videos (MP4, AVI, MOV, WAV) with the support of OpenCV and ffmpeg, and 3D models (GLB, OBJ).  
+* **Multi-format Support:** Native rendering of images (JPG, HEIC, HEIF, TIF), videos (MP4, AVI, MOV, WAV) with the support of OpenCV and ffmpeg, and 3D models (GLB, OBJ) and real-time procedural art algorithms (.ALGO).  
 * **Visual Enhancements:**
   * Automatic "matte" background and borders depending on image size
   * Matte texture and borders customizable
@@ -22,7 +22,7 @@ Simple digital frame application developed in Python using [raylib](https://elec
   * Light and Motion sensor via MQTT for Automatic screen power management based on human presence and ambient light photo blend.
 You can integrate external sensors (such as PIR motion detectors or BH1750 ambient light sensors) via MQTT to dynamically control motion tracking and display brightness. For an example of an external sensor node exporting motion, lux, and camera streams via MQTT, check out the [RVML Project](https://github.com/johndeckardsoftware/rvml).
 
-* **Live Folder Monitoring:** Real-time media files update using watchdog. Perfect for syncing files via **SFTP** or network shares without restarting.
+* **Live Folder Monitoring:** Real-time media files update using watchdog.
 
 ## **📂 Project Structure**
 
@@ -33,6 +33,8 @@ You can integrate external sensors (such as PIR motion detectors or BH1750 ambie
 | dfimage.py | Image handler. |
 | dfvideo.py | Video handler. |
 | dfmodel.py | 3D model in .GLB format handler.|
+| dfalgorithm.py | Procedural and generative algorithm item handler.|
+| algorithms.py | Collection of fractal, chaotic attractor, and generative art algorithms.|
 | dfshader.py | Shader code wrapper to easily manage shader |
 | menu.py | On Screen Menu. |
 | osk.py | On Screen Keyboard. |
@@ -91,6 +93,7 @@ The FolderWatch module will detect new files and add them to the slideshow insta
 
 * **Network Share (Samba):** Share your local media folder over SMB to easily drop new photos/videos from Windows, macOS, or mobile apps like Cx File Explorer. See [samba.md](https://www.google.com/search?q=samba.md) for setup instructions.
 * **Cloud Sync (Rclone):** Automatically synchronize media folders from cloud providers like Google Drive, OneDrive, or Dropbox on a scheduled basis. See [cloud.md](cloud.md) for configuration details.
+* **SyncThing**. See [SyncThing](https://docs.syncthing.net/)
 
 ## **🤝 Contributing & Bug Reports**
 

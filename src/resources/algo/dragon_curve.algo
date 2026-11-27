@@ -1,0 +1,22 @@
+{
+  "name": "Heighway Dragon Curve",
+  "algorithm": "dragon_curve",
+  "mode": "vector",
+  "loop": true,
+  "ttl": 45,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "order": 14,
+    "segments_per_batch": 60,
+    "batch_delay": 0.015
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "John Heighway",
+    "Category": "L-System Fractal"
+  }
+}

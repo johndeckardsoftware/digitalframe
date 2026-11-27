@@ -1,0 +1,25 @@
+{
+  "name": "Lorenz Attractor",
+  "algorithm": "lorenz_attractor",
+  "mode": "vector",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "total_steps": 15000,
+    "batch_size": 120,
+    "dt": 0.008,
+    "sigma": 10.0,
+    "rho": 28.0,
+    "beta": 2.6666,
+    "batch_delay": 0.02
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Edward Lorenz",
+    "Category": "Chaos Theory"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Barnsley Fern",
+  "algorithm": "barnsley_fern",
+  "mode": "vector",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "total_points": 120000,
+    "batch_size": 2000,
+    "batch_delay": 0.02,
+    "angle": 45
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Michael Barnsley",
+    "Category": "IFS Fractal"
+  }
+}

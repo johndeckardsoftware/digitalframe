@@ -1,0 +1,24 @@
+{
+  "name": "Julia Set Spiral",
+  "algorithm": "julia_progressive",
+  "mode": "pixel",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "c_real": -0.7,
+    "c_imag": 0.27015,
+    "start_scale": 32,
+    "max_iter": 160,
+    "step_delay": 0.7,
+    "zoom": 1.0
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Gaston Julia",
+    "Category": "Fractal"
+  }
+}

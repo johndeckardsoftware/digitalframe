@@ -1,0 +1,16 @@
+{
+  "name": "Composition in Red, Blue, and Yellow",
+  "algorithm": "mondrian_composition",
+  "mode": "vector",
+  "width": 1920,
+  "height": 1080,
+  "loop": true,
+  "params": {
+    "palette": "random",
+    "max_depth": 5,
+    "split_prob": 0.72,
+    "line_thickness": 14,
+    "color_prob": 0.52,
+    "step_delay": 0.35
+  }
+}

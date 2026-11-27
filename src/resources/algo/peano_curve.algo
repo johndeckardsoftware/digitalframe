@@ -1,0 +1,21 @@
+{
+  "name": "Peano Space-Filling Curve",
+  "algorithm": "peano_curve",
+  "mode": "vector",
+  "loop": true,
+  "width": 1920,
+  "height": 1080,
+  "params": {
+    "order": 4,
+    "segments_per_batch": 20,
+    "batch_delay": 0.015
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Giuseppe Peano",
+    "Category": "Space-Filling Curve"
+  }
+}

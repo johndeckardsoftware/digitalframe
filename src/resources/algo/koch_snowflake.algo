@@ -1,0 +1,21 @@
+{
+  "name": "Koch Snowflake",
+  "algorithm": "koch_snowflake",
+  "mode": "vector",
+  "loop": true,
+  "ttl": 30,
+  "width": 1280,
+  "height": 720,
+  "params": {
+    "max_iter": 5,
+    "iter_delay": 1.2
+  },
+  "stop_condition": {
+    "type": "progress",
+    "value": 1.0
+  },
+  "tags": {
+    "Artist": "Helge von Koch",
+    "Category": "Geometric Fractal"
+  }
+}
