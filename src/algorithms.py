@@ -143,6 +143,88 @@ MONDRIAN_PALETTES = {
     },
 }
 
+# ---------------------------------------------------------------------------
+# Paint-stroke finishing filter (vector mode)
+# ---------------------------------------------------------------------------
+CANVAS_FILTER_STEPS = 2   # [strokes_a, strokes_b]
+
+def _shade(col, f, alpha):
+    """Mix `col` toward white (f > 0) or black (f < 0) and set the alpha."""
+    r, g, b = col[0], col[1], col[2]
+    t = 255 if f >= 0 else 0
+    k = abs(f)
+    return (
+        int(r + (t - r) * k),
+        int(g + (t - g) * k),
+        int(b + (t - b) * k),
+        max(0, min(255, int(alpha))),
+    )
+
+def build_canvas_paint_filter(
+    rng, width, height, regions, strength=0.6, angle_jitter=0.15,
+    max_stroke_len=220,
+):
+    """
+    Builds 'line' draw commands for oil-paint brush strokes.
+    Canvas weave texture is handled via a JPEG overlay in DFItemAlgorithm.
+    """
+    strength = max(0.0, min(1.0, strength))
+    scale = min(width, height) / 720.0
+    batches = [[] for _ in range(CANVAS_FILTER_STEPS)]
+    if strength <= 0:
+        return batches
+
+    # --- 1. Paint strokes -------------------------------------------------
+    for x0, y0, x1, y1, col, angle, *rest in regions:
+        weight = rest[0] if rest else 1.0
+        rw, rh = x1 - x0, y1 - y0
+        if rw < 4 or rh < 4:
+            continue
+
+        n = int(rw * rh / (900.0 * scale * scale) * strength * weight)
+        if weight >= 1.0:
+            n = max(1, n)
+
+        for _ in range(n):
+            a = angle + rng.uniform(-angle_jitter, angle_jitter)
+            dx, dy = math.cos(a), math.sin(a)
+            nx, ny = -dy, dx
+
+            span = abs(dx) * rw + abs(dy) * rh
+            perp = abs(dy) * rw + abs(dx) * rh
+            length = min(rng.uniform(0.35, 0.95) * span, max_stroke_len * scale)
+            bw = min(rng.uniform(4, 10) * scale, perp * 0.9)
+
+            cx, cy = rng.uniform(x0, x1), rng.uniform(y0, y1)
+
+            ok = False
+            for _try in range(6):
+                sx, sy = cx - dx * length / 2, cy - dy * length / 2
+                ex, ey = cx + dx * length / 2, cy + dy * length / 2
+                if x0 <= sx <= x1 and x0 <= ex <= x1 and y0 <= sy <= y1 and y0 <= ey <= y1:
+                    ok = True
+                    break
+                length *= 0.75
+            if not ok or length < 6:
+                continue
+
+            nb = rng.randint(3, 6)
+            out = batches[0] if rng.random() < 0.5 else batches[1]
+            for i in range(nb):
+                off = (i / max(1, nb - 1) - 0.5) * bw + rng.uniform(-0.6, 0.6)
+                s_shift = rng.uniform(0.0, 0.08) * length
+                e_shift = rng.uniform(0.0, 0.08) * length
+                bx1 = sx + dx * s_shift + nx * off
+                by1 = sy + dy * s_shift + ny * off
+                bx2 = ex - dx * e_shift + nx * off
+                by2 = ey - dy * e_shift + ny * off
+                f = rng.uniform(0.10, 0.35) * (1 if rng.random() < 0.5 else -1)
+                alpha = rng.uniform(25, 80) * strength
+                thick = rng.uniform(1.0, 2.2) * max(1.0, scale)
+                out.append(("line", bx1, by1, bx2, by2, thick, _shade(col, f, alpha)))
+
+    return batches
+
 def mondrian_composition(
     width,
     height,
@@ -154,6 +236,9 @@ def mondrian_composition(
     color_prob=0.35,
     step_delay=0.35,
     seed=None,
+    canvas_filter=True,
+    filter_strength=0.3,
+    canvas_pitch=12,
 ):
     """
     Generates a Piet Mondrian composition using recursive binary space partitioning (BSP)
@@ -203,6 +288,7 @@ def mondrian_composition(
     # Queue of rectangles: (x0, y0, x1, y1, depth)
     rects = [(half_line, half_line, width - half_line, height - half_line, 0)]
     final_rects = []
+    bars = []  # divider bars as ("rect", x, y, w, h, color), used by the paint filter
 
     # Step 2: Recursively subdivide and emit dividing bar 'rect' commands
     while rects:
@@ -249,6 +335,7 @@ def mondrian_composition(
 
         rects = next_rects
         if cmds:
+            bars.extend(cmds)
             step += 1
             progress = min(0.6, 0.1 + 0.5 * (step / (max_depth + 1)))
             yield cmds, {"step": step, "progress": progress}
@@ -272,13 +359,38 @@ def mondrian_composition(
     rng.shuffle(assigned_colors)
 
     total_fill = max(1, len(colored_rects))
+    fill_span = 0.3 if canvas_filter else 0.4   # leave room for the filter steps
+    fill_by_rect = {}
     for idx, ((x0, y0, x1, y1), col) in enumerate(zip(colored_rects, assigned_colors)):
+        fill_by_rect[(x0, y0, x1, y1)] = col
         cmds = [("rect", x0, y0, x1 - x0, y1 - y0, col)]
         step += 1
-        progress = 0.6 + 0.4 * ((idx + 1) / total_fill)
+        progress = 0.6 + fill_span * ((idx + 1) / total_fill)
         yield cmds, {"step": step, "progress": progress}
         if step_delay > 0:
             time.sleep(step_delay)
+
+    # Step 4: canvas weave + brush strokes (strokes follow each cell / bar direction)
+    if canvas_filter:
+        regions = []
+        for r in final_rects:
+            x0, y0, x1, y1 = r
+            col = fill_by_rect.get(r, bg_col)
+            regions.append((x0, y0, x1, y1, col, rng.choice([0.0, math.pi / 2])))
+        for _, bx, by, bw_, bh_, bcol in bars:
+            regions.append((bx, by, bx + bw_, by + bh_, bcol,
+                            math.pi / 2 if bh_ > bw_ else 0.0, 0.6))
+
+        batches = build_canvas_paint_filter(
+            rng, width, height, regions,
+            strength=filter_strength, angle_jitter=0.04,
+        )
+        for i, batch in enumerate(batches):
+            step += 1
+            progress = 0.9 + 0.1 * ((i + 1) / len(batches))
+            yield batch, {"step": step, "progress": progress}
+            if step_delay > 0:
+                time.sleep(step_delay * 0.5)
 
 KANDINSKY_PALETTES = {
     "composition_viii": {
@@ -319,6 +431,9 @@ def kandinsky_composition(
     num_triangles=5,
     step_delay=0.25,
     seed=None,
+    canvas_filter=True,
+    filter_strength=0.2,
+    canvas_pitch=10,
 ):
     """
     Simulates Wassily Kandinsky's Bauhaus 'Circles and Lines' period
@@ -342,6 +457,8 @@ def kandinsky_composition(
     min_dim = min(width, height)
     step = 0
     total_steps = num_triangles + num_lines + num_circles + 2
+    if canvas_filter:
+        total_steps += CANVAS_FILTER_STEPS
 
     # 1. Paint background canvas
     step += 1
@@ -501,7 +618,26 @@ def kandinsky_composition(
             sq_col = ink_col if (r_i + c_i) % 2 == 0 else alt_col
             cb_cmds.append(("rect", bx + c_i * cell, by + r_i * cell, cell, cell, sq_col))
 
-    yield cb_cmds, {"step": step, "progress": 1.0}
+    yield cb_cmds, {"step": step, "progress": min(1.0, step / total_steps)}
+
+    # 6. Canvas weave + brush strokes over the whole composition
+    if canvas_filter:
+        main_angle = rng.choice([0.55, 0.85, 2.25, 2.6])
+        regions = [(0, 0, width, height, bg_col, main_angle, 0.8)]
+        for c in colors[:4]:  # sparse colored glazes pulled across the picture
+            regions.append((0, 0, width, height, c,
+                            main_angle + rng.uniform(-0.5, 0.5), 0.07))
+
+        batches = build_canvas_paint_filter(
+            rng, width, height, regions,
+            strength=filter_strength, angle_jitter=0.12,
+            max_stroke_len=140,
+        )
+        for batch in batches:
+            step += 1
+            yield batch, {"step": step, "progress": min(1.0, step / total_steps)}
+            if step_delay > 0:
+                time.sleep(step_delay * 0.5)
 
 def mandelbrot_scanline(
     width, height, state, max_iter=120, rows_per_yield=4, row_delay=0.01

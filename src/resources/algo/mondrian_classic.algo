@@ -5,6 +5,8 @@
   "width": 1920,
   "height": 1080,
   "loop": true,
+  "canvas_texture": "src/resources/matte/canvas-ps.jpg",
+  "canvas_texture_alpha": 0.95,
   "params": {
     "palette": "classic",
     "max_depth": 4,

@@ -69,6 +69,9 @@ class DFItemAlgorithm:
 
         # Resources for mode == "vector" (primitive queue to draw on canvas GPU)
         self.pending_cmds = []
+        self.canvas_texture_path = None
+        self.canvas_texture_alpha = 0.25
+        self.canvas_tex = None
         self.render_tex = None
 
         if self.mode == "pixel":
@@ -162,9 +165,13 @@ class DFItemAlgorithm:
 
             self.start_background()
 
+        if self.canvas_texture_path and self.canvas_tex is None:
+            self.canvas_tex = load_texture(self.canvas_texture_path)
+            set_texture_filter(self.canvas_tex, TextureFilter.TEXTURE_FILTER_BILINEAR)
+
         if self.mode == "pixel":
             if self.texture is None:
-                img = gen_image_color(self.width, self.height, BLACK)
+                img = gen_image_color(self.width, self.height, (12, 16, 10, 254))
                 image_format(img, PixelFormat.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
                 self.texture = load_texture_from_image(img)
                 set_texture_filter(self.texture, TextureFilter.TEXTURE_FILTER_BILINEAR)
@@ -181,7 +188,7 @@ class DFItemAlgorithm:
             if self.render_tex is None:
                 self.render_tex = load_render_texture(self.width, self.height)
                 begin_texture_mode(self.render_tex)
-                clear_background(BLACK)
+                clear_background((12, 16, 10, 254))
                 end_texture_mode()
 
             if self.pending_cmds:
@@ -198,7 +205,7 @@ class DFItemAlgorithm:
                             draw_line_ex(Vector2(x1, y1), Vector2(x2, y2), float(thickness), col)
                         else:
                             _, x1, y1, x2, y2, col = cmd
-                            draw_line(int(x1), int(y1), int(x2), int(y2), col)                        
+                            draw_line(int(x1), int(y1), int(x2), int(y2), col)
                     elif kind == "pixel":
                         _, x, y, col = cmd
                         draw_pixel(int(x), int(y), col)
@@ -224,9 +231,15 @@ class DFItemAlgorithm:
             draw_texture_pro(self.texture, src, dest, Vector2(0, 0), 0.0, WHITE)
 
         elif self.mode == "vector" and self.render_tex:
-            # Nota: in OpenGL/raylib le RenderTexture hanno l'asse Y invertito (-height)
+            # Note: In OpenGL/raylib, RenderTextures have an inverted Y-axis (-height)
             src = Rectangle(0, 0, self.width, -self.height)
             draw_texture_pro(self.render_tex.texture, src, dest, Vector2(0, 0), 0.0, WHITE)
+            if self.canvas_tex and self.canvas_tex.id > 0:
+                tex_src = Rectangle(0, 0, self.canvas_tex.width, self.canvas_tex.height)
+                tint = Color(255, 255, 255, int(255 * self.canvas_texture_alpha))
+                begin_blend_mode(BlendMode.BLEND_MULTIPLIED)
+                draw_texture_pro(self.canvas_tex, tex_src, dest, Vector2(0, 0), 0.0, tint)
+                end_blend_mode()
 
         ttl_limit = self.ttl if self.ttl != 0 else df.image_ttl
         if self.ftt > ttl_limit or self._skip:
@@ -244,6 +257,9 @@ class DFItemAlgorithm:
         if self.render_tex:
             unload_render_texture(self.render_tex)
             self.render_tex = None
+        if self.canvas_tex:
+            unload_texture(self.canvas_tex)
+            self.canvas_tex = None
 
     @classmethod
     def from_file(cls, items, folder, entry):
@@ -254,13 +270,13 @@ class DFItemAlgorithm:
         algo_key = cfg.get("algorithm")
         base_fn = ALGORITHMS_REGISTRY.get(algo_key)
         if not base_fn:
-            raise ValueError(f"Algoritmo '{algo_key}' non trovato nel registro.")
+            raise ValueError(f"Algorithm '{algo_key}' not found ALGORITHMS_REGISTRY.")
 
-        # Congela i parametri letti dal JSON tramite functools.partial
+        # Freeze the parameters read from the JSON using functools.partial
         params = cfg.get("params", {})
         configured_fn = partial(base_fn, **params)
 
-        # Costruisce la condizione di fine dal JSON
+        # Constructs the end condition from the JSON
         stop_cfg = cfg.get("stop_condition", {"type": "progress", "value": 1.0})
         stop_type = stop_cfg.get("type", "progress")
         stop_val = stop_cfg.get("value", 1.0)
@@ -289,5 +305,7 @@ class DFItemAlgorithm:
         instance.ttl = cfg.get("ttl", 0)
         instance.private = entry.name.startswith("@")
         instance.tags.update(cfg.get("tags", {}))
+        instance.canvas_texture_path = cfg.get("canvas_texture")
+        instance.canvas_texture_alpha = cfg.get("canvas_texture_alpha", 0.35)
 
         return instance
