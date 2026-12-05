@@ -1,0 +1,18 @@
+{
+  "name": "Autumn Rhythm",
+  "algorithm": "pollock_composition",
+  "mode": "vector",
+  "width": 1920,
+  "height": 1080,
+  "loop": true,
+  "canvas_texture": "src/resources/matte/canvas-ps.jpg",
+  "canvas_texture_alpha": 0.85,
+  "params": {
+    "num_gestures": 172,
+    "steps_per_gesture": 65,
+    "seed": null,
+    "canvas_filter": true,
+    "filter_strength": 0.78,
+    "step_delay": 0.05
+  }
+}

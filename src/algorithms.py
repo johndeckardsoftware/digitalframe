@@ -89,6 +89,202 @@ def _generate_random_art_palette(rng, style="mondrian"):
         colors.append(ink)
         return {"bg": bg, "ink": ink, "colors": colors}
 
+POLLOCK_PALETTES = {
+    "autumn_rhythm": {
+        "bg": (214, 198, 170, 255),      # Raw unprimed linen canvas
+        "layers": [
+            (22, 20, 18, 245),           # Deep enamel black (structural skeleton)
+            (92, 62, 38, 235),           # Raw umber / brown
+            (188, 148, 86, 230),         # Warm ochre / tan
+            (58, 118, 116, 225),         # Muted teal accent
+            (244, 240, 230, 245),        # Titanium white top highlights
+        ],
+    },
+    "blue_poles": {
+        "bg": (222, 214, 196, 255),      # Warm off-white ground
+        "layers": [
+            (18, 22, 32, 245),           # Black
+            (24, 58, 128, 240),          # Prussian / cobalt blue poles & skeins
+            (212, 112, 34, 235),         # Burnt orange
+            (238, 196, 48, 230),         # Cadmium yellow
+            (178, 184, 190, 225),        # Aluminum silver-gray
+            (246, 244, 238, 245),        # White highlights
+        ],
+    },
+    "convergence": {
+        "bg": (235, 230, 220, 255),
+        "layers": [
+            (16, 16, 18, 245),           # Black web
+            (205, 38, 34, 240),          # Vermilion red
+            (242, 198, 28, 235),         # Bright yellow
+            (28, 72, 162, 235),          # Cobalt blue
+            (248, 246, 242, 245),        # White splatter
+        ],
+    },
+    "lavender_mist": {
+        "bg": (218, 210, 202, 255),
+        "layers": [
+            (28, 26, 30, 240),           # Charcoal black
+            (152, 134, 146, 230),        # Dusty lavender-gray
+            (196, 164, 136, 225),        # Warm sand / peach
+            (112, 122, 132, 225),        # Slate silver
+            (245, 242, 236, 240),        # Soft white mist
+        ],
+    },
+}
+
+def pollock_composition(
+    width,
+    height,
+    state,
+    palette="autumn_rhythm",
+    num_gestures=38,
+    steps_per_gesture=65,
+    step_delay=0.06,
+    seed=None,
+    canvas_filter=True,
+    filter_strength=0.18,
+):
+    """
+    Simulates Jackson Pollock's drip/action painting technique in mode='vector'.
+    Uses damped harmonic/Lissajous arm kinematics where stroke width and splatter
+    droplets respond physically to brush speed and curvature.
+    """
+    rng = random.Random(seed)
+    pal_name = palette.lower()
+
+    if pal_name == "random":
+        if rng.random() < 0.65:
+            pal = rng.choice(list(POLLOCK_PALETTES.values()))
+        else:
+            raw = _generate_random_art_palette(rng, style="kandinsky")
+            pal = {"bg": raw["bg"], "layers": raw["colors"]}
+    else:
+        pal = POLLOCK_PALETTES.get(pal_name, POLLOCK_PALETTES["autumn_rhythm"])
+
+    bg_col = pal["bg"]
+    layers = pal["layers"]
+    min_dim = min(width, height)
+    scale = min_dim / 720.0
+
+    # Step 1: Paint raw canvas background
+    step = 1
+    total_steps = num_gestures + 2 + (CANVAS_FILTER_STEPS if canvas_filter else 0)
+    yield [("rect", 0, 0, width, height, bg_col)], {
+        "step": step,
+        "progress": step / total_steps,
+    }
+    if step_delay > 0:
+        time.sleep(step_delay)
+
+    # Distribute gestures from dark structural bottom layers to bright top highlights
+    gesture_colors = []
+    for g in range(num_gestures):
+        layer_frac = g / max(1, num_gestures - 1)
+        base_idx = min(len(layers) - 1, int(layer_frac * len(layers)))
+        # Allow slight overlap between adjacent layers for organic interweaving
+        jitter_idx = max(0, min(len(layers) - 1, base_idx + rng.choice([-1, 0, 0, 1])))
+        gesture_colors.append(layers[jitter_idx])
+
+    # Step 2: Simulate rhythmic sweeping paint skeins + droplets
+    for g_idx, col in enumerate(gesture_colors):
+        cmds = []
+
+        # Anchor each gesture so paint reaches all-over across the edges too
+        cx = rng.uniform(-width * 0.05, width * 1.05)
+        cy = rng.uniform(-height * 0.05, height * 1.05)
+
+        # Coupled pendulum / sweeping arm frequencies
+        ax = rng.uniform(min_dim * 0.14, min_dim * 0.48)
+        ay = rng.uniform(min_dim * 0.14, min_dim * 0.48)
+        fx = rng.uniform(1.1, 3.4)
+        fy = rng.uniform(1.1, 3.4)
+        px = rng.uniform(0, 2 * math.pi)
+        py = rng.uniform(0, 2 * math.pi)
+
+        # Drift vector (walking along the canvas while swinging the brush)
+        drift_x = rng.uniform(-width * 0.35, width * 0.35)
+        drift_y = rng.uniform(-height * 0.35, height * 0.35)
+        damping = rng.uniform(0.15, 0.55)
+
+        # Slightly heavier paint flow in early structural layers; finer webs on top
+        is_top_layer = g_idx > num_gestures * 0.72
+        base_flow = rng.uniform(1.4, 2.8) * scale if is_top_layer else rng.uniform(2.2, 4.4) * scale
+
+        def sample_point(t):
+            decay = math.exp(-damping * t)
+            x = cx + drift_x * t + ax * decay * math.sin(fx * t * math.pi + px)
+            y = cy + drift_y * t + ay * decay * math.cos(fy * t * math.pi + py)
+            return x, y
+
+        prev_x, prev_y = sample_point(0.0)
+        prev_vx, prev_vy = 0.0, 0.0
+
+        for s in range(1, steps_per_gesture + 1):
+            t = s / steps_per_gesture
+            x, y = sample_point(t)
+            vx = x - prev_x
+            vy = y - prev_y
+            speed = math.hypot(vx, vy)
+
+            # Inverse-velocity thickness: slow turns pool thick; fast arcs stretch thin
+            norm_speed = speed / max(1.0, 14.0 * scale)
+            thickness = max(0.8 * scale, min(11.0 * scale, base_flow / (0.35 + norm_speed)))
+
+            # Slight tonal variation along the poured stream
+            shade_f = rng.uniform(-0.08, 0.08)
+            stroke_col = _shade(col, shade_f, col[3])
+
+            cmds.append(("line", prev_x, prev_y, x, y, thickness, stroke_col))
+
+            # Paint puddle when the brush slows down at a sharp turn
+            if norm_speed < 0.28 and rng.random() < 0.32:
+                pool_r = thickness * rng.uniform(1.1, 2.1)
+                cmds.append(("circle", x, y, pool_r, stroke_col))
+
+            # Centrifugal droplets flung off during rapid changes in velocity
+            accel = math.hypot(vx - prev_vx, vy - prev_vy)
+            if accel > 1.2 * scale and rng.random() < 0.45:
+                n_drops = rng.randint(1, 4)
+                for _ in range(n_drops):
+                    throw = rng.uniform(1.5, 14.0) * scale
+                    ang = math.atan2(vy, vx) + rng.uniform(-0.9, 0.9)
+                    dx = x + math.cos(ang) * throw + rng.uniform(-6, 6) * scale
+                    dy = y + math.sin(ang) * throw + rng.uniform(-6, 6) * scale
+                    drop_r = rng.uniform(0.7, 2.6) * scale
+                    cmds.append(("circle", dx, dy, drop_r, stroke_col))
+
+            prev_x, prev_y = x, y
+            prev_vx, prev_vy = vx, vy
+
+        # Fine mist splatter cluster around each gesture
+        for _ in range(rng.randint(8, 20)):
+            mx = prev_x + rng.gauss(0, min_dim * 0.08)
+            my = prev_y + rng.gauss(0, min_dim * 0.08)
+            mr = rng.uniform(0.6, 2.0) * scale
+            cmds.append(("circle", mx, my, mr, col))
+
+        step += 1
+        yield cmds, {"step": step, "progress": step / total_steps}
+        if step_delay > 0:
+            time.sleep(step_delay)
+
+    # Step 3: Subtle canvas weave & fine mist texture
+    if canvas_filter:
+        regions = [(0, 0, width, height, bg_col, 0.0, 0.35)]
+        for c in layers:
+            regions.append((0, 0, width, height, c, rng.uniform(0, math.pi), 0.05))
+        batches = build_canvas_paint_filter(
+            rng, width, height, regions,
+            strength=filter_strength, angle_jitter=0.4,
+            max_stroke_len=60,
+        )
+        for batch in batches:
+            step += 1
+            yield batch, {"step": step, "progress": min(1.0, step / total_steps)}
+            if step_delay > 0:
+                time.sleep(step_delay * 0.5)
+
 MONDRIAN_PALETTES = {
     "classic": {
         "bg": (245, 245, 240, 255),
@@ -230,67 +426,72 @@ def mondrian_composition(
     height,
     state,
     palette="classic",
-    max_depth=5,
-    split_prob=0.82,
-    line_thickness=8,
-    color_prob=0.35,
+    max_depth=4,
+    split_prob=0.78,
+    line_thickness=10,
+    color_prob=0.28,
     step_delay=0.35,
     seed=None,
     canvas_filter=True,
     filter_strength=0.3,
     canvas_pitch=12,
+    boogie_woogie_squares=None,
+    nested_squares=None,
 ):
     """
-    Generates a Piet Mondrian composition using recursive binary space partitioning (BSP)
-    in mode='vector' using 'rect' drawing primitives.
+    Generates an authentic Piet Mondrian Neoplastic composition using:
+    - Borderless canvas edges & golden-ratio/harmonic subdivisions
+    - Area-balanced primary colors
+    - Optional Boogie Woogie street tiles embedded inside grid lines & junctions
+    - Optional nested inner squares inside large colored blocks
     """
     rng = random.Random(seed)
-    if palette.lower() == "random":
-        # 50% chance to pick a preset, 50% chance to synthesize a brand-new palette
-        #if rng.random() < 0.5:
-        if rng.random() >= 0.0:
+    pal_name = palette.lower()
+
+    if pal_name == "random":
+        if rng.random() < 0.5:
             pal = rng.choice(list(MONDRIAN_PALETTES.values()))
         else:
             pal = _generate_random_art_palette(rng, style="mondrian")
     else:
-        pal = MONDRIAN_PALETTES.get(palette.lower(), MONDRIAN_PALETTES["classic"])
+        pal = MONDRIAN_PALETTES.get(pal_name, MONDRIAN_PALETTES["classic"])
+
+    is_boogie = (pal_name == "boogie_woogie")
+    if boogie_woogie_squares is None:
+        boogie_woogie_squares = is_boogie
+    if nested_squares is None:
+        nested_squares = is_boogie
+
+    # Thicker grid streets in Boogie Woogie mode so embedded squares read clearly
+    if is_boogie and line_thickness < 14:
+        line_thickness = max(14, min(width, height) // 48)
 
     bg_col = pal["bg"]
     line_cols = pal["lines"]
     fill_cols = pal["fills"]
 
     half_line = max(1, line_thickness // 2)
-    min_size = max(line_thickness * 4, min(width, height) // 14)
+    min_size = max(line_thickness * 4, min(width, height) // 10)
+    harmonic_ratios = [0.236, 0.333, 0.382, 0.5, 0.618, 0.667, 0.764]
 
     def pick_line_color():
-        # In boogie_woogie, bias heavily toward yellow (index 0) for the grid lines
-        if palette.lower() == "boogie_woogie" and len(line_cols) > 1:
-            return line_cols[0] if rng.random() < 0.72 else rng.choice(line_cols[1:])
+        # Keep streets solid yellow in Boogie Woogie; Step 2.5 stamps the accent tiles
+        if is_boogie:
+            return line_cols[0]
         return rng.choice(line_cols)
 
-    # Step 1: Draw outer frame and background canvas
-    init_cmds = [
-        ("rect", 0, 0, width, height, pick_line_color()),
-        (
-            "rect",
-            half_line,
-            half_line,
-            width - line_thickness,
-            height - line_thickness,
-            bg_col,
-        ),
-    ]
+    # Step 1: Borderless off-white canvas
+    init_cmds = [("rect", 0, 0, width, height, bg_col)]
     step = 1
-    yield init_cmds, {"step": step, "progress": 0.1}
+    yield init_cmds, {"step": step, "progress": 0.08}
     if step_delay > 0:
         time.sleep(step_delay)
 
-    # Queue of rectangles: (x0, y0, x1, y1, depth)
-    rects = [(half_line, half_line, width - half_line, height - half_line, 0)]
+    rects = [(0, 0, width, height, 0)]
     final_rects = []
-    bars = []  # divider bars as ("rect", x, y, w, h, color), used by the paint filter
+    bars = []
 
-    # Step 2: Recursively subdivide and emit dividing bar 'rect' commands
+    # Step 2: Harmonic recursive subdivision
     while rects:
         next_rects = []
         cmds = []
@@ -301,35 +502,37 @@ def mondrian_composition(
             can_split_x = w >= min_size * 2
             can_split_y = h >= min_size * 2
 
-            should_split = (
-                depth < max_depth
-                and (can_split_x or can_split_y)
-                and (depth < 2 or rng.random() < split_prob)
-            )
+            prob = 1.0 if depth < 2 else split_prob * (0.85 ** (depth - 1))
+            should_split = depth < max_depth and (can_split_x or can_split_y) and (rng.random() < prob)
 
             if not should_split:
                 final_rects.append((x0, y0, x1, y1))
                 continue
 
             if can_split_x and can_split_y:
-                split_vertical = (w / max(1, h)) > rng.uniform(0.75, 1.35)
+                aspect = w / max(1.0, h)
+                if aspect > 1.25:
+                    split_vertical = True
+                elif aspect < 0.8:
+                    split_vertical = False
+                else:
+                    split_vertical = rng.random() < 0.5
             else:
                 split_vertical = can_split_x
 
             line_col = pick_line_color()
+            ratio = rng.choice(harmonic_ratios) + rng.uniform(-0.02, 0.02)
 
             if split_vertical:
-                split_x = rng.randint(int(x0 + min_size), int(x1 - min_size))
-                cmds.append(
-                    ("rect", split_x - half_line, y0, line_thickness, y1 - y0, line_col)
-                )
+                split_x = int(x0 + w * ratio)
+                split_x = max(int(x0 + min_size), min(int(x1 - min_size), split_x))
+                cmds.append(("rect", split_x - half_line, y0, line_thickness, h, line_col))
                 next_rects.append((x0, y0, split_x - half_line, y1, depth + 1))
                 next_rects.append((split_x + half_line, y0, x1, y1, depth + 1))
             else:
-                split_y = rng.randint(int(y0 + min_size), int(y1 - min_size))
-                cmds.append(
-                    ("rect", x0, split_y - half_line, x1 - x0, line_thickness, line_col)
-                )
+                split_y = int(y0 + h * ratio)
+                split_y = max(int(y0 + min_size), min(int(y1 - min_size), split_y))
+                cmds.append(("rect", x0, split_y - half_line, w, line_thickness, line_col))
                 next_rects.append((x0, y0, x1, split_y - half_line, depth + 1))
                 next_rects.append((x0, split_y + half_line, x1, y1, depth + 1))
 
@@ -337,46 +540,155 @@ def mondrian_composition(
         if cmds:
             bars.extend(cmds)
             step += 1
-            progress = min(0.6, 0.1 + 0.5 * (step / (max_depth + 1)))
+            progress = min(0.5, 0.08 + 0.42 * (step / (max_depth + 1)))
             yield cmds, {"step": step, "progress": progress}
             if step_delay > 0:
                 time.sleep(step_delay)
 
-    # Step 3: Fill selected cells with palette colors one by one,
-    # guaranteeing every color in fill_cols is used at least once.
-    rng.shuffle(final_rects)
-    colored_rects = [r for r in final_rects if rng.random() < color_prob]
+    # Step 2.5: Tiny colored squares embedded inside grid lines & junctions
+    if boogie_woogie_squares and bars:
+        street_accents = [c for c in fill_cols if c != line_cols[0]]
+        if bg_col not in street_accents:
+            street_accents.append(bg_col)
 
-    # Ensure we have at least enough rectangles to cover every color in the palette
-    min_colored = min(len(final_rects), len(fill_cols))
-    if len(colored_rects) < min_colored:
-        colored_rects = final_rects[:min_colored]
+        tile_cmds = []
+        horiz_bars = []
+        vert_bars = []
 
-    # Build a color list that includes each palette color at least once
-    assigned_colors = list(fill_cols[:len(colored_rects)])
-    while len(assigned_colors) < len(colored_rects):
-        assigned_colors.append(rng.choice(fill_cols))
-    rng.shuffle(assigned_colors)
+        for _, bx, by, bw, bh, bcol in list(bars):
+            is_vertical = bh > bw
+            if is_vertical:
+                vert_bars.append((bx, by, bw, bh))
+                size = bw
+                pos = by + rng.uniform(0, size * 1.5)
+                while pos + size <= by + bh:
+                    if rng.random() < 0.42:
+                        col = rng.choice(street_accents)
+                        tile_cmds.append(("rect", bx, pos, size, size, col))
+                        bars.append(("rect", bx, pos, size, size, col))
+                    pos += size * rng.choice([1.2, 2.0, 2.5, 3.2])
+            else:
+                horiz_bars.append((bx, by, bw, bh))
+                size = bh
+                pos = bx + rng.uniform(0, size * 1.5)
+                while pos + size <= bx + bw:
+                    if rng.random() < 0.42:
+                        col = rng.choice(street_accents)
+                        tile_cmds.append(("rect", pos, by, size, size, col))
+                        bars.append(("rect", pos, by, size, size, col))
+                    pos += size * rng.choice([1.2, 2.0, 2.5, 3.2])
 
-    total_fill = max(1, len(colored_rects))
-    fill_span = 0.3 if canvas_filter else 0.4   # leave room for the filter steps
+        # Highlight street intersections
+        for hx, hy, hw, hh in horiz_bars:
+            for vx, vy, vw, vh in vert_bars:
+                if hx <= vx <= hx + hw and vy <= hy <= vy + vh:
+                    if rng.random() < 0.85:
+                        col = rng.choice(street_accents[:3])
+                        tile_cmds.append(("rect", vx, hy, vw, hh, col))
+                        bars.append(("rect", vx, hy, vw, hh, col))
+
+        if tile_cmds:
+            rng.shuffle(tile_cmds)
+            chunk_size = max(1, len(tile_cmds) // 3)
+            for i in range(0, len(tile_cmds), chunk_size):
+                step += 1
+                yield tile_cmds[i:i + chunk_size], {"step": step, "progress": 0.58}
+                if step_delay > 0:
+                    time.sleep(step_delay * 0.65)
+
+    # Step 3: Area-balanced color assignment + Nested inner squares
+    sorted_rects = sorted(final_rects, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]), reverse=True)
+    total_area = width * height
+
+    def are_adjacent(r1, r2):
+        tol = line_thickness + 2
+        x_overlap = min(r1[2], r2[2]) - max(r1[0], r2[0]) > 0
+        y_overlap = min(r1[3], r2[3]) - max(r1[1], r2[1]) > 0
+        horiz_touch = abs(r1[2] - r2[0]) <= tol or abs(r2[2] - r1[0]) <= tol
+        vert_touch = abs(r1[3] - r2[1]) <= tol or abs(r2[3] - r1[1]) <= tol
+        return (x_overlap and vert_touch) or (y_overlap and horiz_touch)
+
+    selected = []
+    colored_area = 0.0
+    max_colored_area = total_area * min(0.45, max(0.24, color_prob))
+
+    anchor_idx = 0 if (len(sorted_rects) == 1 or rng.random() < 0.7) else 1
+    anchor_rect = sorted_rects[anchor_idx]
+    selected.append((anchor_rect, fill_cols[0]))
+    colored_area += (anchor_rect[2] - anchor_rect[0]) * (anchor_rect[3] - anchor_rect[1])
+
+    remaining = [r for i, r in enumerate(sorted_rects) if i != anchor_idx]
+    rng.shuffle(remaining)
+
+    color_idx = 1
+    for r in remaining:
+        r_area = (r[2] - r[0]) * (r[3] - r[1])
+        must_include = color_idx < len(fill_cols)
+        if not must_include and (colored_area + r_area > max_colored_area or rng.random() > color_prob):
+            continue
+
+        cand_col = fill_cols[color_idx % len(fill_cols)]
+        if any(col == cand_col and are_adjacent(r, prev_r) for prev_r, col in selected):
+            alt_cols = [c for c in fill_cols if not any(col == c and are_adjacent(r, prev_r) for prev_r, col in selected)]
+            if not alt_cols:
+                continue
+            cand_col = rng.choice(alt_cols)
+
+        selected.append((r, cand_col))
+        colored_area += r_area
+        color_idx += 1
+
+    total_fill = max(1, len(selected))
+    fill_span = 0.3 if canvas_filter else 0.4
     fill_by_rect = {}
-    for idx, ((x0, y0, x1, y1), col) in enumerate(zip(colored_rects, assigned_colors)):
+    nested_regions = []  # Track inner boxes for canvas paint filter
+
+    for idx, ((x0, y0, x1, y1), col) in enumerate(selected):
         fill_by_rect[(x0, y0, x1, y1)] = col
-        cmds = [("rect", x0, y0, x1 - x0, y1 - y0, col)]
+        rw, rh = x1 - x0, y1 - y0
+        cmds = [("rect", x0, y0, rw, rh, col)]
+
+        # Add 1–2 concentric nested squares inside large colored blocks
+        min_side = min(rw, rh)
+        if nested_squares and min_side >= line_thickness * 4.5 and rng.random() < 0.75:
+            inner_palette = [c for c in (fill_cols + [bg_col]) if c != col]
+            if inner_palette:
+                # Layer 1: thick architectural frame around a contrasting inner square
+                margin_1 = max(line_thickness * 1.1, min_side * rng.uniform(0.20, 0.28))
+                ix0, iy0 = x0 + margin_1, y0 + margin_1
+                iw, ih = rw - 2 * margin_1, rh - 2 * margin_1
+                if iw >= line_thickness * 1.5 and ih >= line_thickness * 1.5:
+                    col_1 = rng.choice(inner_palette)
+                    cmds.append(("rect", ix0, iy0, iw, ih, col_1))
+                    nested_regions.append((ix0, iy0, ix0 + iw, iy0 + ih, col_1))
+
+                    # Layer 2: optional small core square inside very large blocks
+                    if min(iw, ih) >= line_thickness * 3.2 and rng.random() < 0.55:
+                        core_palette = [c for c in (fill_cols + [bg_col]) if c != col_1]
+                        if core_palette:
+                            margin_2 = max(line_thickness * 0.85, min(iw, ih) * rng.uniform(0.24, 0.32))
+                            cx0, cy0 = ix0 + margin_2, iy0 + margin_2
+                            cw, ch = iw - 2 * margin_2, ih - 2 * margin_2
+                            if cw >= line_thickness * 0.8 and ch >= line_thickness * 0.8:
+                                col_2 = rng.choice(core_palette)
+                                cmds.append(("rect", cx0, cy0, cw, ch, col_2))
+                                nested_regions.append((cx0, cy0, cx0 + cw, cy0 + ch, col_2))
+
         step += 1
         progress = 0.6 + fill_span * ((idx + 1) / total_fill)
         yield cmds, {"step": step, "progress": progress}
         if step_delay > 0:
             time.sleep(step_delay)
 
-    # Step 4: canvas weave + brush strokes (strokes follow each cell / bar direction)
+    # Step 4: Paint-stroke finishing filter (includes outer cells, nested blocks & street tiles)
     if canvas_filter:
         regions = []
         for r in final_rects:
             x0, y0, x1, y1 = r
             col = fill_by_rect.get(r, bg_col)
             regions.append((x0, y0, x1, y1, col, rng.choice([0.0, math.pi / 2])))
+        for nx0, ny0, nx1, ny1, ncol in nested_regions:
+            regions.append((nx0, ny0, nx1, ny1, ncol, rng.choice([0.0, math.pi / 2])))
         for _, bx, by, bw_, bh_, bcol in bars:
             regions.append((bx, by, bx + bw_, by + bh_, bcol,
                             math.pi / 2 if bh_ > bw_ else 0.0, 0.6))
@@ -1289,4 +1601,5 @@ ALGORITHMS_REGISTRY = {
     "dragon_curve": dragon_curve,
     "mondrian_composition": mondrian_composition,
     "kandinsky_composition": kandinsky_composition,
+    "pollock_composition": pollock_composition,
 }

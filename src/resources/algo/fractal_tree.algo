@@ -8,8 +8,7 @@
     "max_depth": 22,
     "angle_spread": 0.38,
     "length_decay": 0.76,
-    "step_delay": 0.3,
-    "angle:" 45
+    "step_delay": 0.3
   },
   "stop_condition": {
     "type": "step",
